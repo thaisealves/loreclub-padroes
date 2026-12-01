@@ -2,6 +2,7 @@ package loreclub.app.clube;
 
 import loreclub.app.comentario.Comentario;
 import loreclub.app.comentario.ExibicaoVisitor;
+import loreclub.app.leitura.Contexto;
 import loreclub.app.leitura.InterpretadorExpressao;
 import loreclub.app.leitura.InterpretadorExpressoesAritmeticas;
 import loreclub.app.leitura.ProgressoLeitura;
@@ -39,6 +40,8 @@ public abstract class Clube {
     private Map<Integer, Discussao> discussoes = new HashMap<>();
     private Map<Usuario, ProgressoLeitura> progressos = new HashMap<>();
     private String formulaRanking = "capitulosLidos * 2 + comentarios";
+    // árvore da fórmula, montada uma vez e reavaliada para cada membro
+    private InterpretadorExpressao arvoreRanking = new InterpretadorExpressoesAritmeticas(formulaRanking);
     private List<Encontro> encontros = new ArrayList<>();
     private PainelAdmin painelAdmin = new PainelAdmin();
     private Responsavel cadeiaDenuncia;
@@ -201,22 +204,26 @@ public abstract class Clube {
 
     public void setFormulaRanking(Usuario admin, String formula) {
         verificarAdmin(admin);
-        // valida a fórmula antes de aceitar
-        new InterpretadorExpressoesAritmeticas(substituirVariaveis(formula, 0, 0)).interpretar();
+        // monta a árvore (erro de sintaxe falha aqui) e testa com valores zerados
+        // (variável desconhecida, como "curtidas", falha aqui), antes de aceitar
+        InterpretadorExpressao arvore = new InterpretadorExpressoesAritmeticas(formula);
+        arvore.interpretar(contextoDe(0, 0));
         this.formulaRanking = formula;
+        this.arvoreRanking = arvore;
     }
 
-    private String substituirVariaveis(String formula, int capitulosLidos, int comentarios) {
-        return formula.replace("capitulosLidos", Integer.toString(capitulosLidos))
-                .replace("comentarios", Integer.toString(comentarios));
+    // as variáveis que a fórmula do ranking pode usar
+    private Contexto contextoDe(int capitulosLidos, int comentarios) {
+        return new Contexto()
+                .definir("capitulosLidos", capitulosLidos)
+                .definir("comentarios", comentarios);
     }
 
     public double calcularPontuacao(Usuario membro) {
         int capitulosLidos = progressoDe(membro).getMaxCapituloConcluido();
         int comentarios = contarComentarios(membro);
-        String expressao = substituirVariaveis(formulaRanking, capitulosLidos, comentarios);
-        InterpretadorExpressao interpretador = new InterpretadorExpressoesAritmeticas(expressao);
-        return interpretador.interpretar();
+        // mesma árvore, contexto diferente por membro: nada de reler a fórmula
+        return arvoreRanking.interpretar(contextoDe(capitulosLidos, comentarios));
     }
 
     public List<String> getRanking() {

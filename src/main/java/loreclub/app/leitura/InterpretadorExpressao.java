@@ -1,6 +1,7 @@
 package loreclub.app.leitura;
 
-// Interpreter: fórmula de pontuação do ranking definida pelo admin do clube
+// Interpreter (expressão abstrata): todo nó da árvore da fórmula sabe se avaliar
+// recebendo o contexto (os valores das variáveis de um membro)
 public interface InterpretadorExpressao {
-    public double interpretar();
+    public double interpretar(Contexto contexto);
 }

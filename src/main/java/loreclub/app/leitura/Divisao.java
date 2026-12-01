@@ -1,15 +1,17 @@
 package loreclub.app.leitura;
 
+// Interpreter (expressão não terminal): guarda as duas subexpressões, não os valores.
+// Só na avaliação divide o resultado delas, então a árvore pode ser reavaliada com outro contexto
 public class Divisao implements InterpretadorExpressao {
-    private double x;
-    private double y;
+    private InterpretadorExpressao esquerda;
+    private InterpretadorExpressao direita;
 
-    public Divisao(Numero elementoEsquerda, Numero elementoDireita) {
-        x = elementoEsquerda.getNumero();
-        y = elementoDireita.getNumero();
+    public Divisao(InterpretadorExpressao esquerda, InterpretadorExpressao direita) {
+        this.esquerda = esquerda;
+        this.direita = direita;
     }
 
-    public double interpretar() {
-        return x / y;
+    public double interpretar(Contexto contexto) {
+        return esquerda.interpretar(contexto) / direita.interpretar(contexto);
     }
 }

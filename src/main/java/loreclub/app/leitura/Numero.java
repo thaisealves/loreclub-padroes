@@ -1,5 +1,6 @@
 package loreclub.app.leitura;
 
+// Interpreter (expressão terminal): número fixo da fórmula. Ex.: o "2" de "capitulosLidos * 2"
 public class Numero implements InterpretadorExpressao {
     private double numero;
 
@@ -7,11 +8,7 @@ public class Numero implements InterpretadorExpressao {
         this.numero = numero;
     }
 
-    public double interpretar() {
+    public double interpretar(Contexto contexto) {
         return numero;
-    }
-
-    public double getNumero() {
-        return this.numero;
     }
 }

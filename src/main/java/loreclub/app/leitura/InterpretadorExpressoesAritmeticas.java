@@ -1,53 +1,82 @@
 package loreclub.app.leitura;
 
 import java.util.Arrays;
-import java.util.Iterator;
 import java.util.List;
-import java.util.Stack;
 
-// Avalia da esquerda para a direita (sem precedência), como no modelo da aula
+// Interpreter (cliente/parser): lê a fórmula UMA vez e monta a árvore de expressões.
+// Depois a árvore é avaliada quantas vezes for preciso, cada vez com um contexto.
+//
+// Gramática (* e / antes de + e -; tokens separados por espaço):
+//   expressao := termo (("+" | "-") termo)*
+//   termo     := fator (("*" | "/") fator)*
+//   fator     := numero | variavel
+//
+// Ex.: "comentarios + capitulosLidos * 2" vira
+//        Adicao(Variavel(comentarios), Multiplicacao(Variavel(capitulosLidos), Numero(2)))
 public class InterpretadorExpressoesAritmeticas implements InterpretadorExpressao {
-    private InterpretadorExpressao interpretadorInicial;
+    private List<String> elementos;
+    private int posicao = 0;
+    private InterpretadorExpressao raiz;
 
-    public InterpretadorExpressoesAritmeticas(String contexto) {
-        Stack<InterpretadorExpressao> pilhaInterpretadores = new Stack<>();
-        List<String> elementos = Arrays.asList(contexto.trim().split(" "));
-        Iterator<String> iterator = elementos.iterator();
-        while (iterator.hasNext()) {
-            String elemento = iterator.next();
-            if (elemento.matches("\\d+(\\.\\d*)?")) {
-                pilhaInterpretadores.push(new Numero(Double.parseDouble(elemento)));
-            } else if (elemento.equals("+") || elemento.equals("-")
-                    || elemento.equals("*") || elemento.equals("/")) {
-                if (!iterator.hasNext() || pilhaInterpretadores.isEmpty())
-                    throw new IllegalArgumentException("Expressão inválida");
-                String proximo = iterator.next();
-                if (!proximo.matches("\\d+(\\.\\d*)?"))
-                    throw new IllegalArgumentException("Expressão com elemento inválido");
-                Numero elementoEsquerda = (Numero) pilhaInterpretadores.pop();
-                Numero elementoDireita = new Numero(Double.parseDouble(proximo));
-                InterpretadorExpressao interpretador;
-                if (elemento.equals("+")) {
-                    interpretador = new Adicao(elementoEsquerda, elementoDireita);
-                } else if (elemento.equals("-")) {
-                    interpretador = new Subtracao(elementoEsquerda, elementoDireita);
-                } else if (elemento.equals("*")) {
-                    interpretador = new Multiplicacao(elementoEsquerda, elementoDireita);
-                } else {
-                    interpretador = new Divisao(elementoEsquerda, elementoDireita);
-                }
-                pilhaInterpretadores.push(new Numero(interpretador.interpretar()));
-            } else {
-                throw new IllegalArgumentException("Expressão com elemento inválido");
-            }
+    public InterpretadorExpressoesAritmeticas(String formula) {
+        if (formula == null || formula.isBlank()) {
+            throw new IllegalArgumentException("Expressão vazia");
         }
-        if (pilhaInterpretadores.size() != 1) {
+        elementos = Arrays.asList(formula.trim().split("\\s+"));
+        raiz = lerExpressao();
+        // sobrou elemento sem operador entre eles (ex.: "2 3")
+        if (posicao != elementos.size()) {
             throw new IllegalArgumentException("Expressão inválida");
         }
-        interpretadorInicial = pilhaInterpretadores.pop();
     }
 
+    // + e - têm a menor precedência: ficam mais perto da raiz da árvore
+    private InterpretadorExpressao lerExpressao() {
+        InterpretadorExpressao esquerda = lerTermo();
+        while (proximoE("+") || proximoE("-")) {
+            String operador = elementos.get(posicao++);
+            InterpretadorExpressao direita = lerTermo();
+            esquerda = operador.equals("+") ? new Adicao(esquerda, direita) : new Subtracao(esquerda, direita);
+        }
+        return esquerda;
+    }
+
+    // * e / são lidos primeiro, então viram subárvores dentro do + e do -
+    private InterpretadorExpressao lerTermo() {
+        InterpretadorExpressao esquerda = lerFator();
+        while (proximoE("*") || proximoE("/")) {
+            String operador = elementos.get(posicao++);
+            InterpretadorExpressao direita = lerFator();
+            esquerda = operador.equals("*") ? new Multiplicacao(esquerda, direita) : new Divisao(esquerda, direita);
+        }
+        return esquerda;
+    }
+
+    // folhas da árvore: número ou nome de variável
+    private InterpretadorExpressao lerFator() {
+        if (posicao >= elementos.size()) {
+            throw new IllegalArgumentException("Expressão inválida");
+        }
+        String elemento = elementos.get(posicao++);
+        if (elemento.matches("\\d+(\\.\\d*)?")) {
+            return new Numero(Double.parseDouble(elemento));
+        }
+        if (elemento.matches("[a-zA-Z]+")) {
+            return new Variavel(elemento);
+        }
+        throw new IllegalArgumentException("Expressão com elemento inválido");
+    }
+
+    private boolean proximoE(String operador) {
+        return posicao < elementos.size() && elementos.get(posicao).equals(operador);
+    }
+
+    public double interpretar(Contexto contexto) {
+        return raiz.interpretar(contexto);
+    }
+
+    // atalho para fórmula sem variáveis
     public double interpretar() {
-        return interpretadorInicial.interpretar();
+        return interpretar(new Contexto());
     }
 }
